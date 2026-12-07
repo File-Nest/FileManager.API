@@ -11,7 +11,6 @@ namespace FileManager.Data.Entities
         public string? ContentType { get; set; }
         public long? SizeBytes { get; set; }
         public string? StorageKey { get; set; }
-
         [BsonRepresentation(BsonType.String)]
         public FileStatus Status { get; set; }
     }
