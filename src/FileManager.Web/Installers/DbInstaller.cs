@@ -9,7 +9,7 @@ public static class DbInstaller
     {
         // MongoDB
         services.AddSingleton<IMongoClient>(_ => new MongoClient(config.GetConnectionString("MongoDb")));
-        services.AddScoped(sp => sp.GetRequiredService<IMongoClient>().GetDatabase(config["MongoDb:DatabaseName"]));
+        services.AddSingleton(sp => sp.GetRequiredService<IMongoClient>().GetDatabase(config["MongoDb:DatabaseName"]));
         return services;
     }
 }
