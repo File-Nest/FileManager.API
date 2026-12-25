@@ -9,7 +9,7 @@ namespace FileManager.Model.Models
         [Required]
         public string FileName { get; set; }
         [Required]
-        public string ContentType { get; set; } = "application/octet-stream";
+        public string ContentType { get; set; }
         [Required]
         public long FileSize { get; set; }
     }
