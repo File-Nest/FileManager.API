@@ -2,6 +2,7 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using FileManager.Service;
+using FileManager.Web.Exceptions;
 using FileNest.Service.DbInstaller;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
@@ -42,8 +43,12 @@ namespace FileManager.API
             builder.Services.AddDatabases(builder.Configuration);
             builder.Services.AddSingleton<FileService>();
             BsonSerializer.RegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
+            builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+            builder.Services.AddProblemDetails();
 
             var app = builder.Build();
+
+            app.UseExceptionHandler();
             // Configure the HTTP request pipeline.
             if (app.Environment.IsProduction() || app.Environment.IsStaging() || app.Environment.IsDevelopment())
             {
