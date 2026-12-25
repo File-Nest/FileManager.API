@@ -1,9 +1,9 @@
-namespace FileManager.Data.Entities
-{
-    public enum FileStatus
+    namespace FileManager.Data.Entities
     {
-        Pending,
-        Available,
-        Deleted
+        public enum FileStatus
+        {
+            Pending,
+            Available,
+            Deleted
+        }
     }
-}
