@@ -3,7 +3,9 @@ using Amazon.S3.Model;
 using FileManager.Data.Entities;
 using FileManager.Model.Models;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using MongoDB.Driver;
+using System.Net.Http.Headers;
 
 namespace FileManager.Service
 {
@@ -14,12 +16,14 @@ namespace FileManager.Service
         private readonly IAmazonS3 _s3Client;
         private readonly IConfiguration _configuration;
         private readonly IMongoCollection<FileMetadata> _files;
+        private readonly ILogger<FileService> _logger;
 
-        public FileService(IAmazonS3 s3Client, IConfiguration configuration, IMongoDatabase db)
+        public FileService(IAmazonS3 s3Client, IConfiguration configuration, IMongoDatabase db, ILogger<FileService> logger)
         {
             _s3Client = s3Client;
             _configuration = configuration;
             _files = db.GetCollection<FileMetadata>("files");
+            _logger = logger;
         }
 
         public async Task<FileUploadResponseModel> FileUploadAsync(FileUploadRequestModel request,CancellationToken cancellationToken = default)
@@ -31,9 +35,9 @@ namespace FileManager.Service
             var fileId = Guid.NewGuid();
             var storageKey = $"users/{ownerUserId:N}/{fileId:N}";
             var expiresAtUtc = DateTime.UtcNow.Add(UrlLifetime);
-            var contentType = string.IsNullOrWhiteSpace(request.ContentType)
-                ? "application/octet-stream"
-                : request.ContentType;
+            if (!MediaTypeHeaderValue.TryParse(request.ContentType, out _))
+                throw new ArgumentException("ContentType must be a valid media type, e.g. image/jpeg.", nameof(request));
+            var contentType = request.ContentType;
 
             // 1. Save metadata as Pending before handing out the upload URL
             var metadata = new FileMetadata
@@ -62,7 +66,7 @@ namespace FileManager.Service
 
             return new FileUploadResponseModel
             {
-                FileId = fileId.ToString("N"),
+                FileId = fileId.ToString(),
                 UploadUrl = uploadUrl,
                 ExpiresAtUtc = expiresAtUtc
             };
@@ -107,9 +111,9 @@ namespace FileManager.Service
 
             return new FileDownloadResponseModel
             {
-                FileId = metadata.FileId.ToString("N"),
+                FileId = metadata.FileId.ToString(),
                 FileName = fileName,
-                ContentType = metadata.ContentType ?? "application/octet-stream",
+                ContentType = metadata.ContentType!,
                 DownloadUrl = downloadUrl,
                 ExpiresAtUtc = expiresAtUtc
             };
@@ -140,7 +144,15 @@ namespace FileManager.Service
             }
             catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
+                _logger.LogWarning("File {FileId} (key {StorageKey}) not found in R2",
+                    id, metadata.StorageKey);
                 return false;
+            }
+            catch (AmazonS3Exception ex)
+            {
+                _logger.LogError(ex, "R2 error confirming file {FileId} (key {StorageKey}): {ErrorCode}",
+                    id, metadata.StorageKey, ex.ErrorCode);
+                throw;
             }
 
             var update = Builders<FileMetadata>.Update.Set(f => f.Status, FileStatus.Available);
